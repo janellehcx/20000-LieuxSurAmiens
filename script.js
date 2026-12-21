@@ -16,3 +16,31 @@ document.addEventListener('click',e=>{let b=e.target.closest('button');if(!b)ret
 
 function categoryIcon(c){const paths={'Expéditions':'<path d="m3 6 6-3 6 3 6-3v15l-6 3-6-3-6 3zM9 3v15m6-12v15"/>','Balade & nature':'<path d="M12 2 4 14h5l-4 5h14l-4-5h5z"/><path d="M12 19v3"/>','Sport':'<circle cx="5" cy="17" r="4"/><circle cx="19" cy="17" r="4"/><path d="m5 17 6-10 8 10M8 11h8M11 7h4"/>','Culture':'<path d="m3 8 9-5 9 5zM5 10v9m5-9v9m4-9v9m5-9v9M3 21h18"/>','En famille':'<circle cx="8" cy="7" r="3"/><circle cx="17" cy="10" r="2"/><path d="M2 21v-4a6 6 0 0 1 12 0v4m1-5a4 4 0 0 1 7 3v2"/>'};return `<svg class="category-icon" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${paths[c]||'<circle cx="12" cy="12" r="9"/><path d="m15 9-2 5-5 2 2-5z"/>'}</svg>`}
 $('map-filters').innerHTML=[...cats,['Expéditions','Expéditions']].map(([v,t])=>`<button data-group="${esc(v)}" data-mapcat="${esc(v)}" aria-pressed="${!v}">${categoryIcon(v)} ${t}</button>`).join('');$('map-filters').onclick=e=>{let b=e.target.closest('[data-mapcat]');if(!b)return;activeCategory=b.dataset.mapcat;render()};for(const k of ['dogs','pmr'])$('map-'+k).onchange=()=>{$(k).checked=$('map-'+k).checked;render()};$('map-legend').textContent='Sélectionnez un marqueur pour découvrir le lieu. Positions indicatives.';$('menu-toggle').onclick=()=>{let open=$('navigation').classList.toggle('expanded');$('menu-toggle').setAttribute('aria-expanded',String(open))};$('fullscreen').onclick=()=>{let el=$('map-shell');if(document.fullscreenElement)document.exitFullscreen();else if(el.requestFullscreen)el.requestFullscreen().catch(()=>el.classList.toggle('expanded-map'));else el.classList.toggle('expanded-map');setTimeout(()=>leaflet?.invalidateSize(),200)};document.addEventListener('fullscreenchange',()=>leaflet?.invalidateSize());initLieu();initAvis();initCookies();initCompte();route();
+
+
+/* Statistiques facultatives — consentement distinct de la carte. */
+(function(){
+  const id='G-ZCTC7WF4XD', key='amiens-analytics-v1';
+  const dialog=document.getElementById('consent');
+  if(!dialog)return;
+  let choice=load(key,null);
+  const paragraphs=dialog.querySelectorAll(':scope > p');
+  if(paragraphs[1])paragraphs[1].textContent='Vos favoris, visites et notes restent sur cet appareil. La carte externe et les statistiques Google Analytics sont facultatives et indépendantes. Aucun suivi publicitaire n’est activé.';
+  const details=dialog.querySelector('details');
+  if(details){const p=document.createElement('p');p.append('Si vous acceptez les statistiques, Google Analytics mesure les visites, leur provenance et les interactions avec les favoris et les lieux visités. Google reçoit des données techniques et de navigation. Vous pouvez retirer votre accord à tout moment. ');const a=document.createElement('a');a.href='https://policies.google.com/privacy?hl=fr';a.textContent='Confidentialité Google';a.target='_blank';a.rel='noopener';p.append(a);details.append(p);}
+  const field=document.createElement('fieldset');field.style.cssText='text-align:left;margin:12px 0;padding:10px;border:1px solid #664b92;border-radius:10px';
+  const legend=document.createElement('legend');legend.textContent='Statistiques de fréquentation';field.append(legend);
+  const label=document.createElement('label'), check=document.createElement('input');check.type='checkbox';check.checked=choice===true;label.append(check,' Autoriser Google Analytics (facultatif)');field.append(label);
+  const allow=document.getElementById('allow'),deny=document.getElementById('deny');allow.before(field);allow.textContent='Accepter la carte';deny.textContent='Refuser la carte';
+  const hint=document.createElement('p');hint.textContent='Les deux boutons enregistrent aussi votre choix de statistiques ci-dessus.';hint.style.fontSize='.85rem';field.append(hint);
+  let started=false;
+  function start(){if(started||choice!==true)return;started=true;window['ga-disable-'+id]=false;window.dataLayer=window.dataLayer||[];window.gtag=function(){window.dataLayer.push(arguments)};gtag('js',new Date());gtag('config',id,{allow_google_signals:false,allow_ad_personalization_signals:false});const s=document.createElement('script');s.async=true;s.src='https://www.googletagmanager.com/gtag/js?id='+id;document.head.append(s);}
+  function clearCookies(){for(const item of document.cookie.split(';')){const name=item.split('=')[0].trim();if(/^_ga(?:_|$)/.test(name)){for(const domain of ['', '; domain='+location.hostname,'; domain=.'+location.hostname])document.cookie=name+'=; Max-Age=0; path=/'+domain;}}}
+  function record(value){choice=value;save(key,value);window['ga-disable-'+id]=!value;if(value)start();else{clearCookies();if(started)location.reload();}}
+  for(const b of [allow,deny])b.addEventListener('click',()=>record(check.checked));
+  document.getElementById('close-consent').addEventListener('click',()=>{check.checked=false;record(false)},true);
+  dialog.addEventListener('cancel',()=>{check.checked=false;record(false)},true);
+  document.getElementById('privacy').addEventListener('click',()=>{check.checked=choice===true},true);
+  if(choice===true)start();else if(choice===null&&!dialog.open)dialog.showModal();
+  document.addEventListener('click',e=>{if(choice!==true||!started)return;const b=e.target.closest('button[data-fav],button[data-visit]');if(!b)return;const isFav=b.hasAttribute('data-fav'), raw=Number(isFav?b.dataset.fav:b.dataset.visit), place=aliases[raw]??raw;const list=isFav?fav:visited;if(!list.includes(place))gtag('event',isFav?'add_favorite':'mark_visited',{place_id:String(place)});},true);
+})();
